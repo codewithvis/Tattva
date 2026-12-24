@@ -1,0 +1,37 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --tattva-bg: #f7f8fa;
+  --tattva-surface: #ffffff;
+  --tattva-surface-alt: #f1f4f9;
+  --tattva-border: #e2e8f0;
+  --tattva-text: #0f172a;
+  --tattva-muted: #64748b;
+  --tattva-accent: #1d4ed8;
+  --tattva-accent-fg: #ffffff;
+}
+
+.dark {
+  --tattva-bg: #0b1120;
+  --tattva-surface: #111827;
+  --tattva-surface-alt: #1e293b;
+  --tattva-border: #273449;
+  --tattva-text: #f1f5f9;
+  --tattva-muted: #94a3b8;
+  --tattva-accent: #3b82f6;
+  --tattva-accent-fg: #ffffff;
+}
+
+html,
+body {
+  background-color: var(--tattva-bg);
+  color: var(--tattva-text);
+  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+}
+
+*:focus-visible {
+  outline: 2px solid var(--tattva-accent);
+  outline-offset: 2px;
+}

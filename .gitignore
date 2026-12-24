@@ -1,0 +1,65 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+venv/
+.venv/
+env/
+
+# Environment variables & secrets
+.env
+*.key
+*.pem
+
+# Local data, vectorstore & database artifacts
+vectorstore/*.index
+vectorstore/*.pkl
+vectorstore/*.json
+database/*.db
+database/*.sqlite
+database/*.sqlite3
+data/processed/*
+data/uploaded_docs/*
+!data/processed/.gitkeep
+
+# IDE & OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+.pytest_cache/
+
+# Dependencies
+node_modules/
+**/node_modules/
+
+# Next.js
+.next/
+**/.next/
+out/
+
+# Build outputs
+dist/
+build/
+
+# Environment variables
+.env
+.env.*
+!.env.example
+
+# Logs
+npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*
+
+# OS files
+.DS_Store
+Thumbs.db
+
+
+
+.env
+.env.*
+!.env.example
