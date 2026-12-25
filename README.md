@@ -32,7 +32,7 @@ Instead of relying on an LLM's unverified internal memory, Tattva retrieves rele
 - **Grounded Gemini Integration**: Uses Google Gemini (`google-genai` SDK) with strict system instructions and graceful error/rate-limit handling.
 - **Page-Level Citations**: Displays expandable citations below each answer so users can verify the exact retrieved text.
 - **PDF Upload in UI**: Lets users upload additional PDFs (marked clearly as **User Uploaded**, separate from **Official** documents).
-- **SQLite Conversation History**: Persists chats, messages, and citations locally in `database/lifeguard.db`.
+- **SQLite Conversation History**: Persists chats, messages, and citations locally in `database/tattva.db`.
 
 ---
 
@@ -81,7 +81,7 @@ If no retrieved chunk meets `RELEVANCE_THRESHOLD` (or if the vector database is 
 ## 6. Folder Structure
 
 ```text
-LifeGuard-AI/
+Tattva/
 ├── app.py                     # Streamlit web interface
 ├── config.py                  # Central configuration & .env loader
 ├── requirements.txt           # Python dependencies
@@ -93,7 +93,7 @@ LifeGuard-AI/
 │   ├── uploaded_docs/         # User-uploaded PDFs from the Streamlit UI
 │   └── processed/             # Optional processed artifacts
 ├── vectorstore/               # Saved FAISS index (index.faiss, metadata.json)
-├── database/                  # SQLite database (lifeguard.db)
+├── database/                  # SQLite database (tattva.db)
 ├── src/
 │   ├── __init__.py
 │   ├── document_loader.py     # PDF validation & page-by-page text extraction
@@ -118,7 +118,7 @@ LifeGuard-AI/
 
 1. **Navigate to the project directory**:
    ```bash
-   cd LifeGuard-AI
+   cd Tattva
    ```
 
 2. **Create and activate a virtual environment** (Python 3.11+):
