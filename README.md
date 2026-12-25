@@ -8,7 +8,7 @@
 
 ## 1. Project Introduction
 
-**TATTVA** (formerly LifeGuard AI) is an evidence-grounded Personal Intelligence Operating System with a shared FastAPI `/api/v1/` backend, durable background jobs, multi-source document lineage, and a Streamlit web interface.
+**TATTVA** is an evidence-grounded Personal Intelligence Operating System with a shared FastAPI `/api/v1/` backend, durable background jobs, multi-source document lineage, and a Streamlit web interface.
 
 Instead of relying on an LLM's unverified internal memory, Tattva retrieves relevant passages directly from official government PDF documents stored in a local vector database and generates structured answers with page-level citations.
 
