@@ -47,17 +47,28 @@ Personal memory, document lineage, and uploaded sources require explicit permiss
 
 Required production secrets include:
 
-- `TATTVA_SECRET_KEY`: connector credential encryption
-- `TATTVA_BACKUP_KEY`: encrypted backup and restore operations
+- `TATTVA_SECRET_KEY`: connector credential encryption fallback only
+- `TATTVA_BACKUP_KEY`: dedicated current backup encryption key; new production backups fail if it is absent
+- `TATTVA_BACKUP_KEY_VERSION`: positive integer identifying the current key generation (defaults to `1`)
+- `TATTVA_BACKUP_KEY_ID`: non-secret key identifier recorded in new manifests (defaults to `backup-v<version>`)
+- `TATTVA_BACKUP_KEY_V<n>`: retained key material for restoring v2 backups encrypted under older versions
 - `GEMINI_API_KEY`: model provider access
 
-The backup key and connector key must remain separately escrowed from backups and application volumes.
+Backup keys and connector keys must be independently generated and separately escrowed from backups and application volumes. Runtime configuration rejects a backup key equal to `TATTVA_SECRET_KEY`, any `TATTVA_CONNECTOR_KEY_V<n>`, or a retained backup key from a different version. New production writes require `TATTVA_BACKUP_KEY` and disallow per-call key overrides; they never fall back to connector keys. Development/test may use the dedicated non-production backup fallback; production may not.
 
 ## Backup Security
 
-`src/backup.py` provides an online SQLite snapshot, vector and knowledge graph file capture, AES-GCM encryption, and SHA-256 manifest verification. Restore requires explicit confirmation before overwriting an existing database and checks SQLite integrity afterward. These are library primitives only: no application call site or automated production backup/restore workflow was found. The archive extractor checks absolute and parent-traversal names, but restore behavior has not been independently security-tested in this handover.
+New backups use format v2: an AES-256-GCM authenticated envelope with a magic/version prefix and AAD bound to the bundle name, key identifier, key version, algorithm, and creation timestamp. The manifest records format version, algorithm, key ID/version, creation time, ciphertext/archive SHA-256 hashes, and size; it never records key material. Unsupported formats fail closed. Key material must be at least 32 characters with basic character diversity.
 
-Connector encryption uses AES-256-GCM with random salt/nonce and AAD context. Connector and inbound receipt rotation re-read state inside `BEGIN IMMEDIATE` transactions; receipt-secret rotation supports a grace period. The backup key derivation accepts `TATTVA_BACKUP_KEY` but also falls back to `TATTVA_SECRET_KEY`, so code does not enforce that production backup and connector keys are distinct even though deployment guidance requires separate secrets.
+Legacy v1 backups have no key identifier or algorithm metadata. They are recognized as legacy and are never decrypted by guessing among current secrets. Restore requires `TATTVA_LEGACY_BACKUP_KEY` or an explicit `TATTVA_LEGACY_BACKUP_KEY_SOURCE` of `backup`, `connector`, or development/test-only `development`. The `connector` source reads `TATTVA_SECRET_KEY` only for that explicit legacy restore path. Missing-key and wrong-key errors do not disclose key values, and decrypt/format/database-integrity failures occur before restore writes.
+
+Restore requires explicit confirmation before replacing any existing database, vector-store, or graph target. Target data is staged before promotion; if a promotion step fails, the restore code removes newly promoted paths and restores the previous targets. A process or machine failure during the multi-path promotion is not a single crash-atomic transaction and must be covered by restore drills.
+
+Rotation is configuration-based and does not rewrite old bundles: point `TATTVA_BACKUP_KEY` at newly generated material, increment `TATTVA_BACKUP_KEY_VERSION`, and set a new `TATTVA_BACKUP_KEY_ID`. Retain every prior key as `TATTVA_BACKUP_KEY_V<old-version>` in the secrets manager for as long as backups of that version must remain recoverable. No old keys are deleted automatically. Losing a key makes backups encrypted by that key version unrecoverable.
+
+`src/backup.py` remains a library primitive only: no application call site or automated production backup/restore workflow was found. Scheduling, off-host replication, and restore drills remain outside Phase 14D.
+
+Connector encryption remains unchanged: AES-256-GCM with random salt/nonce and owner/connector AAD, using `TATTVA_CONNECTOR_KEY_V<n>` or the existing `TATTVA_SECRET_KEY` fallback. Connector and inbound receipt rotation continue to use their existing connector key versions and receipt grace period; backup key versions are a separate namespace.
 
 ## Single-Worker Constraint
 

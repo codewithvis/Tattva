@@ -7,6 +7,7 @@ Never logs or exposes API keys.
 """
 
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -32,9 +33,13 @@ def _has_live_gemini_key() -> bool:
 
 
 pytestmark = pytest.mark.skipif(
-    not _has_live_gemini_key(),
-    reason="NOT RUN: GEMINI_API_KEY is not configured in .env",
+    not (
+        _has_live_gemini_key()
+        and os.getenv("TATTVA_RUN_LIVE_GEMINI", "").strip().lower() in ("1", "true", "yes")
+    ),
+    reason="NOT RUN: set TATTVA_RUN_LIVE_GEMINI and configure GEMINI_API_KEY",
 )
+pytestmark = [pytest.mark.live, pytestmark]
 
 
 def test_live_gemini_embeddings_and_metadata() -> None:

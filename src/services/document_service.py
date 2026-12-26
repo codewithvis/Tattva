@@ -22,6 +22,7 @@ from src.embeddings import EmbeddingManager
 from src.jobs import BackgroundJobManager
 from src.knowledge_graph import KnowledgeGraphStore
 from src.lineage import LineageManager
+from src.storage_coordinator import storage_mutation
 from src.text_chunker import chunk_pages
 from src.vector_store import FAISSVectorStore
 
@@ -100,69 +101,70 @@ class DocumentService:
         file_hash = hashlib.sha256(raw_bytes).hexdigest()
         doc_id = f"doc-{uuid.uuid4().hex[:12]}"
 
-        user_dir = self.upload_dir / user_id
-        user_dir.mkdir(parents=True, exist_ok=True)
-        storage_path = user_dir / f"{uuid.uuid4().hex}.pdf"
-        storage_path.write_bytes(raw_bytes)
+        with storage_mutation(self.db.db_path, "document_upload_registration"):
+            user_dir = self.upload_dir / user_id
+            user_dir.mkdir(parents=True, exist_ok=True)
+            storage_path = user_dir / f"{uuid.uuid4().hex}.pdf"
+            storage_path.write_bytes(raw_bytes)
 
-        now = _now_iso()
-        with self.db._connect() as conn:
-            conn.execute(
-                """
-                INSERT INTO documents (
-                    id, owner_id, tenant_id, scope, source_type,
-                    document_name, file_name, file_hash,
-                    category, jurisdiction, authority_level,
-                    created_at
+            now = _now_iso()
+            with self.db._connect() as conn:
+                conn.execute(
+                    """
+                    INSERT INTO documents (
+                        id, owner_id, tenant_id, scope, source_type,
+                        document_name, file_name, file_hash,
+                        category, jurisdiction, authority_level,
+                        created_at
+                    )
+                    VALUES (?, ?, ?, ?, 'user_uploaded', ?, ?, ?, 'general', 'India', 3, ?)
+                    """,
+                    (
+                        doc_id,
+                        user_id,
+                        tenant_id or f"tenant-{user_id}",
+                        scope,
+                        safe_name,
+                        storage_path.name,
+                        file_hash,
+                        now,
+                    ),
                 )
-                VALUES (?, ?, ?, ?, 'user_uploaded', ?, ?, ?, 'general', 'India', 3, ?)
-                """,
-                (
-                    doc_id,
-                    user_id,
-                    tenant_id or f"tenant-{user_id}",
-                    scope,
-                    safe_name,
-                    storage_path.name,
-                    file_hash,
-                    now,
-                ),
-            )
-            conn.commit()
+                conn.commit()
 
-        payload = {
-            "doc_id": doc_id,
-            "user_id": user_id,
-            "tenant_id": tenant_id or f"tenant-{user_id}",
-            "scope": scope,
-            "file_name": safe_name,
-            "file_path": str(storage_path),
-        }
+            payload = {
+                "doc_id": doc_id,
+                "user_id": user_id,
+                "tenant_id": tenant_id or f"tenant-{user_id}",
+                "scope": scope,
+                "file_name": safe_name,
+                "file_path": str(storage_path),
+            }
 
-        def _ingest_handler(job_payload: dict[str, Any]) -> dict[str, Any]:
-            return self._execute_ingest(job_payload)
+            def _ingest_handler(job_payload: dict[str, Any]) -> dict[str, Any]:
+                return self._execute_ingest(job_payload)
 
-        if run_async:
-            job, _ = self.jobs.submit_and_run_async(
+            if run_async:
+                job, _ = self.jobs.submit_and_run_async(
+                    job_type="document_ingest",
+                    owner_id=user_id,
+                    handler_fn=_ingest_handler,
+                    payload=payload,
+                    tenant_id=tenant_id,
+                    idempotency_key=f"ingest:{doc_id}:{file_hash}",
+                )
+                return {
+                    "document": self.get_document(user_id=user_id, doc_id=doc_id),
+                    "job": job,
+                }
+
+            job, _ = self.jobs.submit_job(
                 job_type="document_ingest",
                 owner_id=user_id,
-                handler_fn=_ingest_handler,
                 payload=payload,
                 tenant_id=tenant_id,
                 idempotency_key=f"ingest:{doc_id}:{file_hash}",
             )
-            return {
-                "document": self.get_document(user_id=user_id, doc_id=doc_id),
-                "job": job,
-            }
-
-        job, _ = self.jobs.submit_job(
-            job_type="document_ingest",
-            owner_id=user_id,
-            payload=payload,
-            tenant_id=tenant_id,
-            idempotency_key=f"ingest:{doc_id}:{file_hash}",
-        )
         finished_job = self.jobs.run_job(job["id"], owner_id=user_id, handler_fn=_ingest_handler)
         if finished_job["status"] == "failed":
             raise RuntimeError(finished_job["error_message"] or "Document ingestion failed")
@@ -174,6 +176,10 @@ class DocumentService:
         }
 
     def _execute_ingest(self, payload: dict[str, Any]) -> dict[str, Any]:
+        with storage_mutation(self.db.db_path, "document_ingestion"):
+            return self._execute_ingest_locked(payload)
+
+    def _execute_ingest_locked(self, payload: dict[str, Any]) -> dict[str, Any]:
         doc_id = payload["doc_id"]
         user_id = payload["user_id"]
         scope = payload.get("scope", "private")

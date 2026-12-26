@@ -27,6 +27,7 @@ from src.database import ConversationDatabase
 from src.document_loader import load_directory_pdfs
 from src.embeddings import EmbeddingManager
 from src.text_chunker import chunk_pages
+from src.storage_coordinator import storage_mutation
 from src.vector_store import FAISSVectorStore
 
 
@@ -60,6 +61,11 @@ def main() -> int:
     parser.add_argument("--admin-pass", default=os.getenv("ADMIN_PASSWORD", ""))
     args = parser.parse_args()
 
+    with storage_mutation(Config.SQLITE_DB_PATH, "official_document_reindex"):
+        return _run_ingestion(args)
+
+
+def _run_ingestion(args: argparse.Namespace) -> int:
     Config.ensure_directories()
     docs_dir = Config.GOVERNMENT_DOCS_DIR
     print(f"Scanning directory: {docs_dir}")

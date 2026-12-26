@@ -1,5 +1,4 @@
 import { expect, test } from "@playwright/test";
-import path from "path";
 
 function makeMinimalPdfBuffer(text = "TATTVA Playwright Test Fee Rs 107 valid until 2027-12-31."): Buffer {
   const streamContent = `BT /F1 12 Tf 72 720 Td (${text}) Tj ET`;
@@ -26,9 +25,9 @@ function makeMinimalPdfBuffer(text = "TATTVA Playwright Test Fee Rs 107 valid un
   return Buffer.from(header + body + xref + trailer, "latin1");
 }
 
-test("TATTVA end-to-end user journey, citations, mobile layout, and logout", async ({ page }) => {
+test("TATTVA end-to-end user journey, citations, mobile layout, and logout", async ({ page }, testInfo) => {
   const uniq = `pw_${Date.now()}`;
-  const screenshotsDir = path.resolve(__dirname, "../../docs/screenshots");
+  const screenshotPath = (name: string) => testInfo.outputPath(name);
 
   // 1. Unauthenticated access shows Sign In screen & BFF blocks unauthenticated API calls
   await page.goto("/");
@@ -36,7 +35,7 @@ test("TATTVA end-to-end user journey, citations, mobile layout, and logout", asy
   const unauthRes = await page.request.get("/api/bff/conversations");
   expect(unauthRes.status()).toBe(401);
 
-  await page.screenshot({ path: path.join(screenshotsDir, "01_auth_screen.png"), fullPage: true });
+  await page.screenshot({ path: screenshotPath("01_auth_screen.png"), fullPage: true });
 
   // 2. Register and auto-login
   await page.getByRole("button", { name: "Create Account" }).click();
@@ -46,7 +45,7 @@ test("TATTVA end-to-end user journey, citations, mobile layout, and logout", asy
   await page.getByRole("button", { name: "Create Personal Workspace" }).click();
 
   await expect(page.getByRole("heading", { name: /Welcome, Playwright User/i })).toBeVisible({ timeout: 15_000 });
-  await page.screenshot({ path: path.join(screenshotsDir, "02_home_dashboard.png"), fullPage: true });
+  await page.screenshot({ path: screenshotPath("02_home_dashboard.png"), fullPage: true });
 
   // Verify no bearer token is leaked in localStorage
   const localStorageKeys = await page.evaluate(() => Object.keys(window.localStorage));
@@ -62,7 +61,7 @@ test("TATTVA end-to-end user journey, citations, mobile layout, and logout", asy
     buffer: makeMinimalPdfBuffer(),
   });
   await expect(page.getByText("pan_test_guide.pdf").first()).toBeVisible({ timeout: 20_000 });
-  await page.screenshot({ path: path.join(screenshotsDir, "03_knowledge_documents.png"), fullPage: true });
+  await page.screenshot({ path: screenshotPath("03_knowledge_documents.png"), fullPage: true });
 
   // 4. Intelligence: create conversation, ask question, inspect citations
   await page.getByRole("link", { name: "Intelligence" }).click();
@@ -70,7 +69,7 @@ test("TATTVA end-to-end user journey, citations, mobile layout, and logout", asy
   await page.getByLabel("Ask TATTVA a question").fill("What is the PAN fee?");
   await page.getByRole("button", { name: "Send" }).click();
   await expect(page.getByText(/Evidence:/i).first()).toBeVisible({ timeout: 20_000 });
-  await page.screenshot({ path: path.join(screenshotsDir, "04_intelligence_chat.png"), fullPage: true });
+  await page.screenshot({ path: screenshotPath("04_intelligence_chat.png"), fullPage: true });
 
   // 4.5 Memory Workspace: create & view governed memory
   await page.getByRole("link", { name: "Memory" }).click();
@@ -78,7 +77,7 @@ test("TATTVA end-to-end user journey, citations, mobile layout, and logout", asy
   await page.getByPlaceholder(/I live in Gurugram/i).fill("I live in Gurugram, Haryana.");
   await page.getByRole("button", { name: "Save Memory" }).click();
   await expect(page.getByText("I live in Gurugram, Haryana.").first()).toBeVisible({ timeout: 10_000 });
-  await page.screenshot({ path: path.join(screenshotsDir, "06_memory_workspace.png"), fullPage: true });
+  await page.screenshot({ path: screenshotPath("06_memory_workspace.png"), fullPage: true });
 
   // 4.6 Action Center: prepare, approve, and execute an action
   await page.getByRole("link", { name: "Action Center" }).click();
@@ -86,12 +85,12 @@ test("TATTVA end-to-end user journey, citations, mobile layout, and logout", asy
   await page.getByPlaceholder(/Action title/i).fill("Submit PAN Verification");
   await page.getByRole("button", { name: "Prepare Action" }).click();
   await expect(page.getByText("Submit PAN Verification").first()).toBeVisible({ timeout: 10_000 });
-  await page.screenshot({ path: path.join(screenshotsDir, "07_action_center.png"), fullPage: true });
+  await page.screenshot({ path: screenshotPath("07_action_center.png"), fullPage: true });
 
   // 5. Mobile viewport responsiveness
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(page.getByRole("button", { name: "Toggle navigation menu" })).toBeVisible();
-  await page.screenshot({ path: path.join(screenshotsDir, "05_mobile_view.png"), fullPage: true });
+  await page.screenshot({ path: screenshotPath("05_mobile_view.png"), fullPage: true });
 
   // 6. Logout via mobile drawer
   await page.getByRole("button", { name: "Toggle navigation menu" }).click();

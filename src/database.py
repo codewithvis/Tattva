@@ -16,6 +16,7 @@ from typing import Iterator, Optional
 
 from config import Config
 from src.migrations import run_migrations
+from src.storage_coordinator import ensure_storage_ready, recover_interrupted_restore
 
 
 class ConversationDatabase:
@@ -23,6 +24,8 @@ class ConversationDatabase:
 
     def __init__(self, db_path: Path = Config.SQLITE_DB_PATH) -> None:
         self.db_path = Path(db_path)
+        recover_interrupted_restore(self.db_path)
+        ensure_storage_ready(self.db_path)
         self.db_path.parent.mkdir(parents=True, exist_ok=True)
         self._init_db()
 

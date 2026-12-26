@@ -31,6 +31,7 @@ from src.services import (
     IntelligenceService,
 )
 from src.situation_engine import save_situation_to_db
+from src.storage_coordinator import storage_mutation
 from src.text_chunker import chunk_pages
 from src.utils import format_file_size
 from src.vector_store import FAISSVectorStore, VectorStoreError
@@ -153,6 +154,18 @@ def render_citations(citations: list[dict]) -> None:
 
 
 def handle_pdf_upload(
+    uploaded_file,
+    vector_store: FAISSVectorStore,
+    embedder: EmbeddingManager,
+    kg: KnowledgeGraphStore,
+    db: ConversationDatabase,
+    user_id: str,
+) -> None:
+    with storage_mutation(db.db_path, "streamlit_document_upload"):
+        _handle_pdf_upload_locked(uploaded_file, vector_store, embedder, kg, db, user_id)
+
+
+def _handle_pdf_upload_locked(
     uploaded_file,
     vector_store: FAISSVectorStore,
     embedder: EmbeddingManager,

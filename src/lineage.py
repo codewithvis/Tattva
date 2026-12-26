@@ -20,6 +20,7 @@ import uuid
 from config import Config
 from src.database import ConversationDatabase
 from src.knowledge_graph import KnowledgeGraphStore
+from src.storage_coordinator import storage_mutation
 from src.vector_store import FAISSVectorStore
 
 
@@ -324,6 +325,27 @@ class LineageManager:
         return ancestors
 
     def delete_document(
+        self,
+        user_id: str,
+        doc_id: str,
+        mode: str = "standard",
+        vector_store: Optional[FAISSVectorStore] = None,
+        kg: Optional[KnowledgeGraphStore] = None,
+        upload_dir: Path = Config.UPLOADED_DOCS_DIR,
+        session_cache: Optional[dict] = None,
+    ) -> DeletionReport:
+        with storage_mutation(self.db.db_path, "document_deletion"):
+            return self._delete_document_locked(
+                user_id=user_id,
+                doc_id=doc_id,
+                mode=mode,
+                vector_store=vector_store,
+                kg=kg,
+                upload_dir=upload_dir,
+                session_cache=session_cache,
+            )
+
+    def _delete_document_locked(
         self,
         user_id: str,
         doc_id: str,
